@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Para el Barón</title>
+<meta name="claude:search" content="Experiencia de regalo interactiva que se abre desde un código QR. Se abre una caja de regalo, se quita el envoltorio a una bola de golf deslizando el dedo, se gira la bola en 3D, caen bolas pequeñas al tocarla y al final se juega un par 3 de 135 metros que siempre acaba en hoyo en uno con una canción. Tarjeta de regalo animada, minijuego de golf.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=UnifrakturMaguntia&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b2a20;--deep:#061a13;--ink:#f4f7f3;--soft:#b8d0c3;--red:#e0262f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(120% 80% at 50% 0%,#14463a,var(--bg) 55%,var(--deep));color:var(--ink);font:17px/1.5 Manrope,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+h1,h2,.say{font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+button{font:800 17px Manrope,sans-serif;min-height:48px;padding:12px 26px;border-radius:999px;border:0;background:var(--red);color:#fff;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button.ghost{background:#ffffff1f;color:var(--ink)}
+.scene{position:fixed;inset:0;display:none}
+.scene.on{display:block}
+.panel{position:absolute;left:0;right:0;bottom:0;padding:16px max(16px,5vw) max(28px,env(safe-area-inset-bottom));text-align:center;pointer-events:none}
+.panel>*{pointer-events:auto}
+.say{font-size:clamp(30px,7vw,46px);margin-bottom:8px;text-shadow:0 2px 12px #0008}
+.hint{color:var(--soft);margin:0 0 14px}
+.top{position:absolute;top:0;left:0;right:0;padding:max(22px,env(safe-area-inset-top)) 16px 0;text-align:center;pointer-events:none}
+.top h1{font-size:clamp(34px,8vw,52px)}
+.top p{color:var(--soft);margin:6px 0 0}
+
+/* caja */
+#gift.on{display:grid;place-items:center}
+.box{position:relative;width:min(58vw,260px);aspect-ratio:1;cursor:pointer;margin-top:40px}
+.box:focus-visible{outline:3px solid #fff;outline-offset:8px}
+.body{position:absolute;inset:18% 0 0;background:linear-gradient(135deg,#1f6b4d,#0f4532);border-radius:8px;box-shadow:0 30px 50px #0009,inset 0 -12px 0 #0002}
+.body::before,.lid::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:16%;transform:translateX(-50%);background:linear-gradient(90deg,#b81d25,var(--red) 40%,#ff5a62 50%,var(--red) 60%,#b81d25)}
+.lid{position:absolute;left:-5%;right:-5%;top:6%;height:20%;background:linear-gradient(135deg,#2a8160,#14563f);border-radius:8px;box-shadow:0 8px 14px #0006;transition:transform .9s cubic-bezier(.3,1.4,.5,1),opacity .9s}
+.bow{position:absolute;left:50%;top:-58%;width:56%;height:80%;transform:translateX(-50%)}
+.box.wob{animation:wob .5s}
+@keyframes wob{25%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}75%{transform:rotate(-3deg)}}
+.box.open .lid{transform:translate(30%,-260%) rotate(28deg);opacity:0}
+.box.open{transition:transform .8s .4s,opacity .8s .4s;transform:scale(.6) translateY(40%);opacity:0}
+.tag{position:absolute;right:-14%;bottom:8%;background:#f4efe3;color:#222;font:800 15px Manrope,sans-serif;padding:8px 12px;border-radius:6px;transform:rotate(-8deg);box-shadow:0 6px 10px #0005}
+
+/* bola */
+#ballScene canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#wrap,#rain{pointer-events:none}
+#wrap{transition:opacity .6s}
+.hide{display:none!important}
+#ballPanel.up{bottom:auto;top:0;padding-top:max(24px,env(safe-area-inset-top))}
+
+/* hoyo */
+#golf svg{position:absolute;inset:0;width:100%;height:100%}
+.clubs{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:6px}
+.clubs button{width:84px;padding:10px 0;background:#f4f7f3;color:#0b2a20;font-size:22px;line-height:1.1;transition:transform .3s,opacity .3s,background .3s}
+.clubs button small{display:block;font-size:13px;font-weight:700;opacity:.7}
+.clubs button.pick{background:var(--red);color:#fff;transform:scale(1.15)}
+.clubs button.out{opacity:.25}
+.card{background:#0b2a20e6;border-radius:18px;padding:18px;max-width:520px;margin:0 auto}
+
+/* final */
+#hio{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+#hio h2{font-size:clamp(52px,15vw,120px);text-align:center;color:#fff;text-shadow:0 4px 0 var(--red),0 10px 30px #000a;transform:scale(0);transition:transform .7s cubic-bezier(.3,1.6,.5,1)}
+#hio.go h2{transform:scale(1)}
+.disc{width:84px;height:84px;border-radius:50%;flex:none;background:radial-gradient(circle,#fff 0 9%,var(--red) 9.5% 30%,#111 31%);box-shadow:0 8px 20px #0008}
+.playing .disc{animation:spin 3s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.song{display:flex;gap:16px;align-items:center;text-align:left;margin-bottom:14px}
+.song b{display:block;font-size:19px}
+.song p{margin:2px 0 8px;color:var(--soft);font-size:15px}
+.lyric{font-family:"DM Serif Display",Georgia,serif;font-size:clamp(22px,5vw,30px);line-height:1.2;min-height:2.4em;margin:0 0 12px;text-align:center}
+.song a{display:inline-flex;align-items:center;min-height:44px;padding:10px 20px;border-radius:999px;background:var(--red);color:#fff;font-weight:800;text-decoration:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<section class="scene on" id="gift">
+  <div class="top"><h1>Para el Barón</h1><p>Cena del Recuerdo · 19 de diciembre de 2026</p></div>
+  <div class="box" id="box" role="button" tabindex="0" aria-label="Abrir el regalo">
+    <div class="body"></div>
+    <div class="lid">
+      <svg class="bow" viewBox="0 0 120 80" aria-hidden="true"><path d="M60 70 C30 10 0 20 10 50 C18 72 45 70 60 70Z" fill="#e0262f"/><path d="M60 70 C90 10 120 20 110 50 C102 72 75 70 60 70Z" fill="#c41f28"/><circle cx="60" cy="68" r="10" fill="#ff4b54"/></svg>
+    </div>
+    <div class="tag">ISPR</div>
+  </div>
+  <div class="panel"><p class="say" style="font-size:30px">Ábreme</p><p class="hint">Toca el regalo</p></div>
+</section>
+
+<section class="scene" id="ballScene">
+  <canvas id="three"></canvas>
+  <canvas id="rain"></canvas>
+  <canvas id="wrap"></canvas>
+  <div class="panel" id="ballPanel"></div>
+</section>
+
+<section class="scene" id="golf">
+  <svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-label="Par 3 de 135 metros visto desde el tee, con el green y la bandera al fondo">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c2e4a"/><stop offset="1" stop-color="#5f9bb0"/></linearGradient>
+      <linearGradient id="fw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a9a63"/><stop offset="1" stop-color="#1e6b44"/></linearGradient>
+      <radialGradient id="gb" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c9d2ce"/></radialGradient>
+    </defs>
+    <rect width="400" height="800" fill="url(#sky)"/>
+    <circle cx="320" cy="70" r="22" fill="#f4f1e6" opacity=".9"/>
+    <path d="M-40 230 L60 120 L120 170 L200 90 L280 180 L340 130 L440 230Z" fill="#a9c7d2"/>
+    <path d="M200 90 L222 112 L208 116 L196 108 L180 112Z M60 120 L80 140 L66 142Z M340 130 L358 148 L345 150Z" fill="#fff"/>
+    <rect y="225" width="400" height="575" fill="#174d36"/>
+    <g fill="#0f3a29"><path d="M10 260 l18-60 18 60z"/><path d="M40 268 l22-74 22 74z"/><path d="M330 262 l20-66 20 66z"/><path d="M362 270 l16-56 16 56z"/></g>
+    <path d="M160 230 L240 230 L400 800 L0 800Z" fill="url(#fw)"/>
+    <ellipse cx="200" cy="232" rx="66" ry="16" fill="#4cb878"/>
+    <ellipse cx="248" cy="246" rx="22" ry="6" fill="#e8dcae"/>
+    <ellipse cx="200" cy="232" rx="4" ry="1.6" fill="#05140d"/>
+    <line x1="200" y1="232" x2="200" y2="168" stroke="#eee" stroke-width="2"/>
+    <path d="M201 169 L228 177 L201 185Z" fill="#e0262f"/>
+    <g transform="translate(282 300)"><rect x="-2" y="0" width="4" height="40" fill="#ddd"/><rect x="-34" y="-30" width="68" height="34" rx="5" fill="#0b2a20"/><text x="0" y="-8" text-anchor="middle" font-family="Manrope,Arial,sans-serif" font-weight="800" font-size="16" fill="#fff">135 m</text></g>
+    <rect x="150" y="690" width="100" height="40" rx="8" fill="#2a8a57"/>
+    <ellipse id="shadow" cx="200" cy="702" rx="10" ry="3" fill="#0006"/>
+    <line x1="200" y1="702" x2="200" y2="690" stroke="#f1e2c0" stroke-width="3"/>
+    <circle id="gball" cx="200" cy="684" r="9" fill="url(#gb)"/>
+  </svg>
+  <div class="top"><h1 style="font-size:clamp(26px,6vw,40px)">Hoyo del Recuerdo</h1><p>Par 3 · 135 m</p></div>
+  <div class="panel" id="golfPanel"></div>
+  <div id="hio"><h2>¡Hole in one!</h2></div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+  // Canción: SONG = archivo mp3 subido junto a la página (p. ej. "cancion.mp3"); si no hay, SUNO = enlace de Suno
+  const SONG = "cancion.mp3";
+  const SUNO = "";
+  const LYR = [[6.46, "Barón es una etiqueta,"], [10.85, "Ina es mi nombre."], [16.42, "Sale el sol sobre la sierra,"], [20.39, "la escopeta al hombro y el perro detrás,"], [24.79, "el Barón conoce cada senda,"], [28.61, "no hay perdiz que se le pueda escapar."], [32.86, "Y cuando llega el invierno"], [36.27, "se calza las tablas y se tira sin mirar,"], [41.55, "de la cumbre hasta el pueblo"], [43.66, "con los del Recuerdo esperándole abajo pa' cenar."], [51.88, "¡Barón, Barón!"], [55.43, "El rey del monte, la nieve y el green,"], [60.12, "¡Barón, Barón!"], [63.95, "Doce bolas con su nombre y a seguir,"], [68.06, "que si alguna se va al lago"], [70.09, "el que la encuentre sabrá de quién es:"], [72.5, "BARON arriba, ISPR,"], [75.26, "¡y el Recuerdo entero en pie!"], [80.32, "Entre semana números y bancos,"], [84.7, "el fin de semana campo y swing,"], [88.44, "un drive limpio por el centro,"], [92.62, "y una birdie para presumir."], [96.74, "Años juntos desde el cole,"], [100.9, "mismas risas, misma mesa, mismo bar,"], [105.3, "brindamos esta noche"], [109.09, "por el Barón y por los que vendrán."], [115.79, "¡Barón, Barón!"], [119.41, "El rey del monte, la nieve y el green,"], [124.03, "¡Barón, Barón!"], [127.79, "Doce bolas con su nombre y a seguir,"], [132.27, "¡BARON arriba, ISPR,"], [135.03, "y el Recuerdo entero en pie!"], [140.44, "Barón es una etiqueta,"], [144.85, "Ina es mi nombre."], [151.52, "¡Y el Recuerdo entero en pie!"]];
+
+  const $ = id => document.getElementById(id);
+  const scenes = ["gift", "ballScene", "golf"];
+  let scene = "gift";
+  const show = s => { scene = s; scenes.forEach(x => $(x).classList.toggle("on", x === s)); };
+  const hot = window.claude?.hot;
+  hot?.snapshot?.(() => ({ scene }));
+
+  /* ---------- 1. Caja ---------- */
+  const box = $("box");
+  const openGift = () => {
+    if (box.classList.contains("wob") || box.classList.contains("open")) return;
+    box.classList.add("wob");
+    setTimeout(() => { box.classList.remove("wob"); box.classList.add("open"); }, 500);
+    setTimeout(startBall, 1500);
+  };
+  box.addEventListener("click", openGift);
+  box.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openGift(); } });
+
+  /* ---------- 2. Bola 3D ---------- */
+  const cv = $("three"), wrapC = $("wrap"), rainC = $("rain"), bp = $("ballPanel");
+  const r = 7, drops = [], pile = [];
+  let floor = [], taps = 0;
+  let renderer = null, cam, sc, ball = null, W = 0, H = 0, R = 0, CX = 0, CY = 0, dpr = 1;
+  let phase = "wrapped", vx = 0, vy = 0, dragging = false, lastX = 0, lastY = 0, moved = 0, idle = 0, scratchN = 0;
+  const AX = window.THREE ? [new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0)] : null;
+
+  function ballTexture(c) {
+    c = c || document.createElement("canvas"); c.width = 2048; c.height = 1024;
+    const g = c.getContext("2d");
+    g.fillStyle = "#f7f8f6"; g.fillRect(0, 0, 2048, 1024);
+    g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = "#111";
+    g.font = '230px "UnifrakturMaguntia", "Old English Text MT", Georgia, serif';
+    const w = g.measureText("Barón").width, k = Math.min(1, 600 / w);
+    g.save(); g.translate(1024, 500); g.scale(k, k); g.fillText("Barón", 0, 0); g.restore();
+    g.font = '700 72px Manrope, Arial, sans-serif';
+    const letters = "ISPR".split(""), sp = 40, ws = letters.map(l => g.measureText(l).width);
+    let x = 1024 - (ws.reduce((a, b) => a + b, 0) + sp * 3) / 2;
+    g.textAlign = "left";
+    letters.forEach((l, i) => { g.fillText(l, x, 600); x += ws[i] + sp; });
+    const fw = 140, fh = 56, fx = 1024 - fw / 2, fy = 640;
+    g.fillStyle = "#c60b1e"; g.fillRect(fx, fy, fw, fh);
+    g.fillStyle = "#ffc400"; g.fillRect(fx, fy + fh / 4, fw, fh / 2);
+    for (const cx of [0, 2048]) brand(g, cx);
+    return c;
+  }
+  function brand(g, cx) {
+    g.save(); g.fillStyle = "#111"; g.textAlign = "center"; g.textBaseline = "alphabetic";
+    g.font = '150px "UnifrakturMaguntia", "Old English Text MT", Georgia, serif';
+    const word = "Callaway", ws = [...word].map(l => g.measureText(l).width), tot = ws.reduce((a, b) => a + b, 0);
+    const Rr = 900, cy = 480 + Rr;
+    let ang = -tot / 2 / Rr;
+    [...word].forEach((l, i) => {
+      const a = ang + ws[i] / 2 / Rr;
+      g.save(); g.translate(cx + Math.sin(a) * Rr, cy - Math.cos(a) * Rr); g.rotate(a); g.fillText(l, 0, 0); g.restore();
+      ang += ws[i] / Rr;
+    });
+    g.beginPath(); g.moveTo(cx - 80, 535); g.lineTo(cx, 650); g.lineTo(cx + 80, 535); g.lineTo(cx + 62, 535); g.lineTo(cx, 610); g.lineTo(cx - 62, 535); g.closePath(); g.fill();
+    g.font = '700 110px Georgia, "Times New Roman", serif'; g.fillText("1", cx, 790);
+    g.restore();
+  }
+  function dimples() {
+    const c = document.createElement("canvas"); c.width = 2048; c.height = 1024;
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, 2048, 1024);
+    for (let y = 9, row = 0; y < 1024; y += 17, row++) {
+      const lat = (0.5 - y / 1024) * Math.PI, k = 1 / Math.max(Math.cos(lat), 0.08), step = 17 * k;
+      for (let x = (row % 2) * step / 2; x < 2048 + step; x += step) {
+        const rx = Math.min(6 * k, 400), gr = g.createRadialGradient(x, y, 0, x, y, 6);
+        gr.addColorStop(0, "#9a9a9a"); gr.addColorStop(1, "#ffffff");
+        g.save(); g.translate(x, y); g.scale(rx / 6, 1); g.translate(-x, -y);
+        g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fillStyle = gr; g.fill(); g.restore();
+      }
+    }
+    return c;
+  }
+
+  function size() {
+    W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+    R = Math.min(W, H * 0.8) * 0.3; CX = W / 2; CY = H * 0.44;
+    for (const c of [wrapC, rainC]) { c.width = W * dpr; c.height = H * dpr; c.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0); }
+    if (renderer) {
+      renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
+      const fov = 35, t = R / (H / 2) * Math.tan(fov * Math.PI / 360), d = Math.sqrt(1 + 1 / (t * t));
+      cam.fov = fov; cam.aspect = W / H; cam.position.set(0, 0, d);
+      cam.setViewOffset(W, H, 0, H / 2 - CY, W, H);
+      cam.updateProjectionMatrix();
+    }
+    if (phase === "wrapped") drawWrap();
+    floor = new Array(Math.ceil(W / (r * 2)) + 1).fill(0);
+    pile.length = 0;
+  }
+
+  function say(t, h, btn, fn) {
+    bp.innerHTML = "";
+    const p = document.createElement("p"); p.className = "say"; p.textContent = t; bp.appendChild(p);
+    if (h) { const q = document.createElement("p"); q.className = "hint"; q.textContent = h; bp.appendChild(q); }
+    if (btn) { const b = document.createElement("button"); b.textContent = btn; b.addEventListener("click", fn); bp.appendChild(b); }
+  }
+
+  function startBall() {
+    show("ballScene");
+    if (!window.THREE) { say("No he podido cargar la bola", "Revisa la conexión y vuelve a abrir la página."); return; }
+    renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+    sc = new THREE.Scene(); cam = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+    const texC = ballTexture();
+    const map = new THREE.CanvasTexture(texC), bump = new THREE.CanvasTexture(dimples());
+    map.anisotropy = 8;
+    document.fonts?.load('230px "UnifrakturMaguntia"').then(() => { ballTexture(texC); map.needsUpdate = true; }).catch(() => {});
+    ball = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.006, roughness: 0.35, metalness: 0 }));
+    ball.rotation.y = Math.PI / 2;
+    sc.add(ball);
+    sc.add(new THREE.HemisphereLight(0xffffff, 0x1d5a40, 0.75));
+    const key = new THREE.DirectionalLight(0xffffff, 0.9); key.position.set(-3, 4, 5); sc.add(key);
+    size(); addEventListener("resize", size);
+    say("Desnúdame", "Desliza el dedo por encima para quitarme el envoltorio");
+    loop();
+  }
+
+  /* envoltorio tipo caramelo */
+  function drawWrap() {
+    const g = wrapC.getContext("2d"); g.clearRect(0, 0, W, H);
+    const twist = dir => {
+      g.beginPath();
+      g.moveTo(CX + dir * R * 0.85, CY - R * 0.35);
+      g.lineTo(CX + dir * R * 1.25, CY - R * 0.05);
+      g.lineTo(CX + dir * R * 1.75, CY - R * 0.6);
+      g.lineTo(CX + dir * R * 1.85, CY + R * 0.6);
+      g.lineTo(CX + dir * R * 1.25, CY + R * 0.05);
+      g.lineTo(CX + dir * R * 0.85, CY + R * 0.35);
+      g.closePath(); g.fillStyle = "#c41f28"; g.fill();
+      g.strokeStyle = "#ffffff55"; g.lineWidth = 2;
+      for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(CX + dir * R * 1.3, CY + i * 4); g.lineTo(CX + dir * R * 1.8, CY + i * R * 0.25); g.stroke(); }
+    };
+    twist(-1); twist(1);
+    const grd = g.createRadialGradient(CX - R * 0.35, CY - R * 0.4, R * 0.1, CX, CY, R * 1.08);
+    grd.addColorStop(0, "#ff4b54"); grd.addColorStop(1, "#a3161e");
+    g.beginPath(); g.arc(CX, CY, R * 1.06, 0, Math.PI * 2); g.fillStyle = grd; g.fill();
+    g.fillStyle = "#ffffffcc";
+    for (let a = 0; a < 26; a++) {
+      const ang = a * 2.4, rad = R * 0.95 * Math.sqrt((a + 0.5) / 26);
+      g.beginPath(); g.arc(CX + Math.cos(ang) * rad, CY + Math.sin(ang) * rad, R * 0.06, 0, Math.PI * 2); g.fill();
+    }
+    g.save(); g.beginPath(); g.arc(CX, CY, R * 1.06, 0, Math.PI * 2); g.clip();
+    g.strokeStyle = "#00000030"; g.lineWidth = 1.5;
+    for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(CX - R + i * R * 0.25, CY - R); g.quadraticCurveTo(CX - R * 0.6 + i * R * 0.2, CY, CX - R * 0.8 + i * R * 0.25, CY + R); g.stroke(); }
+    g.restore();
+    wrapC.style.opacity = 1; wrapC.classList.remove("hide");
+  }
+  function scratch(x, y, px, py) {
+    const g = wrapC.getContext("2d");
+    g.globalCompositeOperation = "destination-out"; g.strokeStyle = "#000";
+    g.lineCap = "round"; g.lineWidth = Math.max(R * 0.45, 46);
+    g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke();
+    g.globalCompositeOperation = "source-over";
+    if (++scratchN % 6 === 0 && cleared() > 0.6) unwrap();
+  }
+  function cleared() {
+    const g = wrapC.getContext("2d"), s = Math.floor(R * 2 * dpr);
+    const d = g.getImageData(Math.floor((CX - R) * dpr), Math.floor((CY - R) * dpr), s, s).data;
+    let tot = 0, gone = 0;
+    for (let y = 0; y < s; y += 6) for (let x = 0; x < s; x += 6) {
+      const dx = x - s / 2, dy = y - s / 2; if (dx * dx + dy * dy > s * s / 4) continue;
+      tot++; if (d[(y * s + x) * 4 + 3] < 40) gone++;
+    }
+    return tot ? gone / tot : 0;
+  }
+  function unwrap() {
+    if (phase !== "wrapped") return;
+    phase = "spin"; wrapC.style.opacity = 0;
+    setTimeout(() => wrapC.classList.add("hide"), 600);
+    vy = 0.08;
+    setTimeout(() => say("Todavía no he llegado…", "Gírame con el dedo para verme entera", "Siguiente", () => {
+      phase = "touch"; bp.classList.add("up");
+      say("…pero no vengo sola", "¡Tócame más!");
+    }), 700);
+  }
+
+  /* punteros sobre la bola */
+  const onBall = (x, y) => (x - CX) ** 2 + (y - CY) ** 2 < (R * 1.15) ** 2;
+  cv.addEventListener("pointerdown", e => {
+    dragging = true; moved = 0; lastX = e.clientX; lastY = e.clientY;
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  cv.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY; moved += Math.abs(dx) + Math.abs(dy);
+    if (phase === "wrapped") scratch(e.clientX, e.clientY, lastX, lastY);
+    else { vy = dx * 0.01; vx = dy * 0.01; idle = 0; }
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  cv.addEventListener("pointerup", e => {
+    dragging = false;
+    if (phase === "wrapped") { scratch(e.clientX, e.clientY, e.clientX + 1, e.clientY + 1); return; }
+    if (moved < 10 && phase === "touch" && onBall(e.clientX, e.clientY)) pop();
+  });
+
+  /* lluvia de bolitas */
+  function pop() {
+    taps++;
+    if (ball) { ball.scale.setScalar(0.9); setTimeout(() => ball.scale.setScalar(1), 120); }
+    for (let i = 0; i < 40; i++) {
+      const a = Math.random() * Math.PI * 2;
+      drops.push({ x: CX + Math.cos(a) * R * 0.8, y: CY + Math.sin(a) * R * 0.8, vx: Math.cos(a) * 2 + (Math.random() - 0.5) * W / 40, vy: Math.sin(a) * 3 - 4 - Math.random() * 3 });
+    }
+    const hints = ["¡Más!", "¡Sigue!", "No pares…", "¡Otra!", "Casi…"];
+    say("…pero no vengo sola", hints[taps % hints.length]);
+  }
+  function dot(g, x, y) {
+    const gr = g.createRadialGradient(x - 2, y - 2, 1, x, y, r);
+    gr.addColorStop(0, "#fff"); gr.addColorStop(1, "#bfc9c4");
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = gr; g.fill();
+  }
+  function stepRain() {
+    const g = rainC.getContext("2d");
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const d = drops[i]; d.vy += 0.45; d.x += d.vx; d.y += d.vy;
+      if (d.x < r) { d.x = r; d.vx *= -0.5; }
+      if (d.x > W - r) { d.x = W - r; d.vx *= -0.5; }
+      let c = Math.max(0, Math.min(floor.length - 1, Math.round(d.x / (r * 2))));
+      if (d.vy > 0 && d.y + r >= H - floor[c]) {
+        const L = c > 0 ? floor[c - 1] : 1e9, Rr = c < floor.length - 1 ? floor[c + 1] : 1e9;
+        if (Math.min(L, Rr) < floor[c] - r) c = L < Rr ? c - 1 : c + 1;
+        floor[c] += r * 1.75;
+        pile.push({ x: c * r * 2 + (Math.random() - 0.5) * 3, y: H - floor[c] + r });
+        drops.splice(i, 1);
+      }
+    }
+    g.clearRect(0, 0, W, H);
+    for (const b of pile) dot(g, b.x, b.y);
+    for (const d of drops) dot(g, d.x, d.y);
+    if (phase === "touch" && floor.length) {
+      const avg = floor.reduce((a, b) => a + b, 0) / floor.length;
+      if (avg > H * 0.16 || taps >= 10) {
+        phase = "full";
+        setTimeout(() => say("El suelo ya está lleno", "Te toca", "Ahora pégale", toGolf), 700);
+      }
+    }
+  }
+
+  function loop() {
+    if (scene !== "ballScene") return;
+    if (ball) {
+      if (!dragging) { vx *= 0.95; vy *= 0.95; if (++idle > 90 && phase !== "wrapped") vy += (0.006 - vy) * 0.02; }
+      ball.rotateOnWorldAxis(AX[0], vy); ball.rotateOnWorldAxis(AX[1], vx);
+      renderer.render(sc, cam);
+    }
+    stepRain();
+    requestAnimationFrame(loop);
+  }
+
+  /* ---------- 3. Hoyo ---------- */
+  const gp = $("golfPanel");
+  let audio = null;
+  function toGolf() {
+    show("golf");
+    gp.innerHTML = '<div class="card"><p class="say" style="font-size:32px">Elige el palo</p><p class="hint">135 metros hasta la bandera</p><div class="clubs" id="clubs"></div></div>';
+    const cl = $("clubs");
+    [6, 7, 8].forEach(n => {
+      const b = document.createElement("button"); b.id = "club" + n;
+      b.innerHTML = n + "<small>hierro</small>";
+      b.addEventListener("click", pickClub); cl.appendChild(b);
+    });
+  }
+  function pickClub() {
+    const card = gp.querySelector(".card");
+    card.querySelectorAll(".clubs button").forEach(b => b.disabled = true);
+    [6, 7, 8].forEach(n => $("club" + n).classList.add(n === 6 ? "pick" : "out"));
+    card.querySelector(".say").textContent = "Hierro 6";
+    card.querySelector(".hint").textContent = "Bien, muy bujarra, como siempre.";
+    const go = document.createElement("button"); go.textContent = "¡Pégale!"; go.style.marginTop = "10px";
+    go.addEventListener("click", swing); card.appendChild(go);
+  }
+  function swing() {
+    gp.innerHTML = "";
+    if (SONG) { try { audio = new Audio(SONG); audio.play().catch(() => {}); } catch (e) { audio = null; } }
+    const gb = $("gball"), sh = $("shadow");
+    const T = 2600, t0 = performance.now(), sx = 200, sy = 684, ex = 203, ey = 238;
+    const fly = now => {
+      const t = Math.min((now - t0) / T, 1), e = 1 - (1 - t) ** 2.2;
+      const gy = sy + 18 + (ey - sy - 18) * e;
+      const h = Math.sin(t * Math.PI) * 260 * (1 - e * 0.5);
+      const k = 1 - e * 0.8, x = sx + (ex - sx) * e;
+      gb.setAttribute("cx", x); gb.setAttribute("cy", gy - 18 * k - h); gb.setAttribute("r", 9 * k);
+      sh.setAttribute("cx", x); sh.setAttribute("cy", gy); sh.setAttribute("rx", 10 * k); sh.setAttribute("ry", 3 * k);
+      if (t < 1) requestAnimationFrame(fly); else roll(performance.now());
+    };
+    requestAnimationFrame(fly);
+  }
+  function roll(t0) {
+    const gb = $("gball"), sh = $("shadow");
+    const step = now => {
+      const t = Math.min((now - t0) / 900, 1);
+      const x = 203 - 3 * t, b = Math.abs(Math.sin(t * Math.PI * 2)) * 6 * (1 - t);
+      gb.setAttribute("cx", x); gb.setAttribute("cy", 235 - b); sh.setAttribute("cx", x); sh.setAttribute("cy", 236);
+      if (t < 1) requestAnimationFrame(step);
+      else { gb.setAttribute("r", 0); sh.setAttribute("rx", 0); win(); }
+    };
+    requestAnimationFrame(step);
+  }
+  function win() {
+    $("hio").classList.add("go");
+    setTimeout(() => {
+      $("hio").classList.remove("go");
+      const card = document.createElement("div"); card.className = "card";
+      const song = document.createElement("div"); song.className = "song" + (audio ? " playing" : "");
+      song.innerHTML = '<div class="disc" aria-hidden="true"></div><div><b>El Barón</b><p></p></div>';
+      const p = song.querySelector("p"), holder = song.lastElementChild;
+      if (audio) {
+        p.textContent = "Sonando ahora";
+        const b = document.createElement("button"); b.className = "ghost"; b.textContent = "Pausa";
+        b.addEventListener("click", () => {
+          if (audio.paused) { audio.play().catch(() => {}); b.textContent = "Pausa"; song.classList.add("playing"); }
+          else { audio.pause(); b.textContent = "Reproducir"; song.classList.remove("playing"); }
+        });
+        holder.appendChild(b);
+        const ly = document.createElement("p"); ly.className = "lyric"; ly.setAttribute("aria-live", "off");
+        card.appendChild(ly);
+        audio.addEventListener("timeupdate", () => {
+          let cur = ""; for (const [t, l] of LYR) { if (t <= audio.currentTime) cur = l; else break; }
+          if (ly.textContent !== cur) ly.textContent = cur;
+        });
+      } else if (SUNO) {
+        p.textContent = "Tu canción";
+        const a = document.createElement("a"); a.href = SUNO; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Escuchar";
+        a.addEventListener("click", () => song.classList.add("playing"));
+        holder.appendChild(a);
+      } else p.textContent = "Tu canción se estrena en la cena";
+      card.prepend(song);
+      const txt = document.createElement("p"); txt.className = "hint";
+      txt.textContent = "En la caja: 12 bolas Callaway, marcadas a mano una a una: Barón e ISPR. De Enrique.";
+      card.appendChild(txt);
+      const again = document.createElement("button"); again.className = "ghost"; again.textContent = "Otra vez";
+      again.addEventListener("click", () => location.reload());
+      card.appendChild(again);
+      gp.innerHTML = ""; gp.appendChild(card);
+    }, 2200);
+  }
+
+  const boot = d => { if (d?.scene === "golf") toGolf(); };
+  hot?.ready ? hot.ready(boot) : boot(hot?.data);
+}
+</script>
+</body>
+</html>
